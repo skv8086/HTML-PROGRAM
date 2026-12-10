@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Membership Registration</title>
+<style>
+:root{--bg:#eef2f7;--card:#fff;--ink:#172033;--muted:#5d687c;--line:#d5dce8;--brand:#24488f;--tint:#e8eefb;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1420;--card:#182032;--ink:#e8edf7;--muted:#9ba7bd;--line:#313c55;--brand:#5c82d6;--tint:#222e4b;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header{background:var(--brand);color:#fff;text-align:center;padding:32px 16px 72px}
+form{max-width:520px;margin:-48px auto 32px;background:var(--card);border-radius:16px;padding:20px}
+h2{font-size:1.1rem;border-top:1px solid var(--line);padding-top:20px}
+h2:first-child{border:0;padding:0}
+label.field{display:block;margin:14px 0;font-weight:600}
+input:not([type=radio],[type=checkbox],[type=file]),select{display:block;width:100%;margin-top:6px;padding:12px;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px}
+fieldset{border:0;padding:0;margin:16px 0}
+legend{font-weight:600;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{position:relative}
+.chips input{position:absolute;opacity:0}
+.chips span{display:block;padding:9px 16px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.chips input:checked+span{background:var(--tint);border-color:var(--brand);font-weight:600}
+.chips input:focus-visible+span{outline:2px solid var(--brand)}
+#preview{width:140px;height:140px;border-radius:12px;display:block;margin:0 0 10px;background:var(--tint)}
+button{width:100%;padding:15px;border:0;border-radius:10px;background:var(--brand);color:#fff;font:600 1rem system-ui;cursor:pointer}
+button:disabled{opacity:.6}
+#msg{text-align:center}
+</style>
+</head>
+<body>
+<header><h1>Membership Registration</h1><div>Your Organisation Name</div></header>
+
+<form id="form">
+  <h2>1. Personal details</h2>
+  <label class="field">Name<input name="name" required></label>
+  <label class="field">Father's name<input name="father" required></label>
+  <label class="field">Mobile number<input name="mobile" type="tel" pattern="[0-9]{10}" title="Enter 10 digits" required></label>
+  <label class="field">Date of birth<input name="dob" type="date" required></label>
+  <label class="field">Occupation
+    <select name="occupation" required><option value="">Select</option><option>Student</option><option>Employed</option><option>Business</option><option>Other</option></select>
+  </label>
+  <label class="field">Education
+    <select name="education" required><option value="">Select</option><option>SSLC</option><option>Plus Two</option><option>Degree</option><option>Postgraduate</option></select>
+  </label>
+  <fieldset><legend>Blood group</legend><div class="chips" id="blood"></div></fieldset>
+  <fieldset><legend>Skills (select all that apply)</legend><div class="chips" id="skills"></div></fieldset>
+
+  <h2>2. Photo</h2>
+  <img id="preview" alt="Photo preview">
+  <input type="file" id="photo" accept="image/*" required>
+
+  <h2>3. Declaration</h2>
+  <label><input type="checkbox" required> I confirm that the details above are true.</label>
+  <p><button id="btn">Submit registration</button></p>
+  <p id="msg" role="status"></p>
+</form>
+
+<script>
+const SCRIPT_URL = ""; // paste your Google Apps Script web app URL here
+const $ = id => document.getElementById(id);
+
+function chips(id, type, items) {
+  $(id).innerHTML = items.map(v =>
+    `<label><input type="${type}" name="${id}" value="${v}" ${type === "radio" ? "required" : ""}><span>${v}</span></label>`
+  ).join("");
+}
+chips("blood", "radio", ["A+","A-","B+","B-","O+","O-","AB+","AB-"]);
+chips("skills", "checkbox", ["Accounts","Teaching","IT & Software","Electrical","Public Speaking","Healthcare"]);
+
+// Crop the chosen photo to a square
+let photoData = "";
+$("photo").onchange = async e => {
+  photoData = "";
+  if (!e.target.files[0]) return;
+  const img = await createImageBitmap(e.target.files[0]);
+  const side = Math.min(img.width, img.height);
+  const c = document.createElement("canvas");
+  c.width = c.height = 400;
+  c.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 400, 400);
+  photoData = $("preview").src = c.toDataURL("image/jpeg", 0.8);
+};
+
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  if (!SCRIPT_URL) { $("msg").textContent = "Demo mode: add SCRIPT_URL to save data."; return; }
+  const fd = new FormData(e.target);
+  const data = Object.fromEntries(fd);
+  data.skills = fd.getAll("skills").join(", ");
+  data.photo = photoData;
+  $("btn").disabled = true;
+  $("msg").textContent = "Submitting…";
+  try {
+    const res = await fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify(data) });
+    if ((await res.text()) !== "ok") throw new Error();
+    e.target.reset();
+    $("preview").removeAttribute("src");
+    $("msg").textContent = "Registration submitted.";
+  } catch {
+    $("msg").textContent = "Could not submit. Check your connection and try again.";
+  }
+  $("btn").disabled = false;
+};
+</script>
+</body>
+</html>
